@@ -4,6 +4,7 @@ module GRF(
     input [4:0] A3,
 
     input [31:0] WD,
+    input [31:0] PC,
     input clk,
     input reset,
     input WE,
@@ -24,8 +25,11 @@ always @(posedge clk) begin
         end
     end
     else begin
-        if(WE && A3 != 5'b0) begin
-            GRFs[A3] <= WD;
+        if(WE) begin
+            if(A3 != 5'b0) begin
+                GRFs[A3] <= WD;
+            end
+            $display("@%h: $%d <= %h", PC, A3, WD);
         end
     end
 end

@@ -1,15 +1,16 @@
-module main(
+module mips(
     input clk,
-    input reset,
-    output [31:0] Instr,
-    output [31:0] PC,
-    output RegWrite,
-    output [4:0] RegAddr,
-    output [31:0] RegData,
-    output MemWrite,
-    output [31:0] MemAddr,
-    output [31:0] MemData
+    input reset
 );
+
+wire [31:0] Instr;
+wire [31:0] PC;
+wire RegWrite;
+wire [4:0] RegAddr;
+wire [31:0] RegData;
+wire MemWrite;
+wire [31:0] MemAddr;
+wire [31:0] MemData;
 
 wire [31:0] NPC;
 wire [31:0] PCplus4 = PC + 32'h4;
@@ -65,7 +66,7 @@ wire PCtoReg;
 wire Regra;
 wire Regnum;
 wire [1:0] MemSize;
-wire [4:0] type;
+wire [1:0] BranchType;
 wire [3:0] ALUop;
 
 Controller controller(
@@ -83,7 +84,7 @@ Controller controller(
     .Regnum(Regnum),
     .MemSize(MemSize),
     .ALUop(ALUop),
-    .type(type)
+    .BranchType(BranchType)
 );
 
 assign RegAddr = (Regra) ? 5'h1f :
@@ -96,7 +97,7 @@ wire [31:0] outputA = MemAddr;
 
 ALU alu(
     .ALUop(ALUop),
-    .type(type),
+    .BranchType(BranchType),
     .shamt(shamt),
     .inputA(rsGRF),
     .inputB(inputB),
@@ -110,6 +111,7 @@ wire [31:0] Data_DM;
 DM dm(
     .clk(clk),
     .reset(reset),
+    .PC(PC),
     .MemSize(MemSize),
     .WE(MemWrite),
     .WD(MemData),
@@ -128,6 +130,7 @@ assign RegData = (PCtoReg) ? PCplus4 :
 GRF grf(
     .clk(clk),
     .reset(reset),
+    .PC(PC),
     .WE(RegWrite),
     .A1(rs),
     .A2(rt),

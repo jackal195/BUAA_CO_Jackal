@@ -2,6 +2,7 @@ module DM (
     input [31:0] Addr,
     input [1:0] MemSize,
     input [31:0] WD,
+    input [31:0] PC,
     input clk,
     input WE,
     input reset,
@@ -42,6 +43,7 @@ always @(posedge clk) begin
     end
     else begin
         if(WE) begin
+            $display("@%h: *%h <= %h", PC, Addr, WD);
             case (MemSize)
                 2'b00 : RAM[Addr[13:2]] <= WD ;
                 2'b01 : RAM[Addr[13:2]] <= lb_value;

@@ -11,10 +11,12 @@ module Controller(
     output Regra,
     output Regnum,
     output [1:0] MemSize,
-    output [4:0] type,
+    output [1:0] BranchType,
     output [1:0] NPC_sel,
     output [3:0] ALUop
 );
+
+
 
 localparam [3:0]
     ALU_ADD = 4'b0000,
@@ -24,6 +26,12 @@ localparam [3:0]
     ALU_LUI = 4'b0100,
     ALU_SLL = 4'b0101,
     ALU_SLLV = 4'b0110;
+
+localparam [1:0]
+    BR_NONE = 2'b00,
+    BR_EQ = 2'b01,
+    BR_NE = 2'b10,
+    BR_LEZ = 2'b11;
 
 parameter add = 5'b00001,
           sub = 5'b00010,
@@ -100,30 +108,10 @@ assign MemSize = ((tunnel_sb | tunnel_lb) == 1'b1) ? 2'b01 :
                  ((tunnel_sh | tunnel_lh) == 1'b1) ? 2'b10 :
                  2'b00;
 
-assign type = (tunnel_add) ? add :
-              (tunnel_sub) ? sub :
-               (tunnel_addiu) ? addiu :
-               (tunnel_xori) ? xori :
-               (tunnel_lui) ? lui :
-               (tunnel_lw) ? lw :
-               (tunnel_sw) ? sw :
-               (tunnel_beq) ? beq :
-               (tunnel_bne) ? bne :
-               (tunnel_j) ? j :
-               (tunnel_jal) ? jal :
-               (tunnel_jr) ? jr :
-               (tunnel_jalr) ? jalr :
-               (tunnel_ori) ? ori :
-               (tunnel_sll) ? sll :
-               (tunnel_sllv) ? sllv :
-               (tunnel_slt) ? slt :
-               (tunnel_slti) ? slti :
-               (tunnel_blez) ? blez :
-               (tunnel_lh) ? lh :
-               (tunnel_sh) ? sh :
-               (tunnel_lb) ? lb :
-               (tunnel_sb) ? sb :
-               5'b0;
+assign BranchType = tunnel_beq ? BR_EQ :
+                    tunnel_bne ? BR_NE :
+                    tunnel_blez ? BR_LEZ :
+                    BR_NONE;
 
 assign ALUop = (tunnel_sub) ? ALU_SUB :
                (tunnel_ori) ? ALU_OR :
