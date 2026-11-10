@@ -11,7 +11,7 @@
 
 - 设计与版本说明：[P3/README.md](P3/README.md)
 - 测试程序与历史结果：[P3/测试说明.md](P3/测试说明.md)
-- `CPU.circ` 与 `CPU copy.circ` 匹配历史验证哈希；`CPU_new copy 8.circ` 与 `CPU_new copy 9.circ` 为同内容的后续工作版本，本次未复测。
+- [CPU.circ](P3/CPU.circ) 是原始基线，各扩展电路按新增指令命名，见 [电路索引](P3/README.md)。
 - 使用原版 Logisim 2.7.1。历史验证结果以测试记录中的文件哈希为准，后续修改的电路需重新验证。
 
 ## P4

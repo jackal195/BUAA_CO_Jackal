@@ -1,33 +1,30 @@
 # P3 单周期 CPU 设计文档
 
-使用原版 Logisim 2.7.1。本文保留 2026-11-05 的 23 条指令基线设计与验证记录；2026-11-07 整理时重新核对了磁盘文件哈希，未运行电路仿真。
+使用原版 Logisim 2.7.1。顶层只保留一份原始基线 `CPU.circ`，新增指令的练习电路按指令命名，各自独立，部分版本复用了相同的 opcode。
 
-- **历史验证基线**：当前的 `CPU.circ` 与 `CPU copy.circ` 内容完全相同，均匹配下方记录的历史验证哈希。
-- **后续工作版本**：`CPU_new copy 8.circ` 与 `CPU_new copy 9.circ` 内容完全相同，与历史基线不同；本次未复测，不能沿用历史通过结论。
-- **基线支持 23 条指令**：`add sub addiu xori lui lw sw beq bne j jal jr jalr ori sll sllv slt slti blez lh sh lb sb`。
-- **基线需求范围**：`addu/subu` 不纳入该版支持范围，也不列为待修项；`nop` 使用 `sll $0,$0,0` 的编码。`lcbeq` 的更早历史记录见 `archive/`。
-- **历史回归结果**：2026-11-05 记录显示，该哈希的电路通过 20 组定向测试及 `j/jal` 地址拼接边界检查；这些结果不代表对后续工作版本的验证。
-
-| 文件 / 目录 | 用途 |
+| 电路 | 新增指令或用途 |
 | --- | --- |
-| `CPU.circ` / `CPU copy.circ` | 与历史验证哈希匹配的基线及同内容副本 |
-| `CPU_new copy 8.circ` / `CPU_new copy 9.circ` | 后续工作版本及同内容副本；未复测，保留原路径 |
-| `README.md` | 基线设计记录与文件版本说明 |
-| `测试说明.md` | 基线回归的操作方法、判据与历史结果 |
-| `tests/test_supported23.asm` / `.hex` | 23 条指令基线的回归程序 |
-| `tests/smoke_test.asm` / `.hex` | 简短冒烟程序，与基线内置 ROM 一致 |
-| `tests/test_program.*` / `test_lcbeq.*` | 历史测试，适用限制见测试说明 |
-| `test.txt` | 单字 `000008e7` 的手工探测镜像，原用途未核实，不作回归通过依据 |
-| `archive/` | 历史文档与电路 |
+| [CPU.circ](CPU.circ) | 23 条指令的历史验证基线 |
+| [CPU_BEZAL_SLO.circ](CPU_BEZAL_SLO.circ) | `BEZAL`、`SLO` |
+| [CPU_BOAL.circ](CPU_BOAL.circ) | `BOAL` |
+| [CPU_BOOEZ.circ](CPU_BOOEZ.circ) | `BOOEZ` 练习稿。奇偶判断仍需按题意取半字，并取计数的最低位 |
+| [CPU_LWA.circ](CPU_LWA.circ) | `LWA` |
+| [CPU_QAQ.circ](CPU_QAQ.circ) | `QAQ` |
+| [CPU_CSWS.circ](CPU_CSWS.circ) | `CSWS` |
+| [CPU_CWP.circ](CPU_CWP.circ) | `CWP` |
+| [CPU_BGC.circ](CPU_BGC.circ) | `BGC` |
+| [CPU_LWSO.circ](CPU_LWSO.circ) | `LWSO` 练习稿。已有译码和部分控制信号，动态目的寄存器与完整读数写回待接 |
 
-2026-11-07 文件核对：
+扩展电路的主图标出了译码、取指与下一地址、执行、访存、写回和观测端口。图面整理通过了原版 2.7.1 的静态加载与连线核对。本页的功能测试结论对应记录中的历史文件哈希。
 
-| 文件 | SHA-256 |
-| --- | --- |
-| `CPU.circ`、`CPU copy.circ` | `6a6693307bf0b727b3a1e855ae663a38ba26e605e92dc192488ee2a3b760173b` |
-| `CPU_new copy 8.circ`、`CPU_new copy 9.circ` | `1aa333adcb43f2dbee45798d9e787289cdb3a315b5c328d6a1370d315b8bfeb8` |
+基线支持 `add sub addiu xori lui lw sw beq bne j jal jr jalr ori sll sllv slt slti blez lh sh lb sb`。`nop` 使用 `sll $0,$0,0` 的编码。`addu/subu` 不在这版基线的范围内。
 
-**以下第 1～5 节描述历史验证基线**；其中“本版”均指上述 `6a669330…173b` 文件。数据通路、控制表、内置 ROM 与测试结论未对后续工作版本重新逐项核对。
+- [测试说明](测试说明.md) 记录基线回归步骤、判据及历史结果。
+- [tests/](tests/) 包含基线测试和早期 `lcbeq` 测试。
+- `test.txt` 是仅含 `000008e7` 的手工镜像，原用途未核实。
+- [archive/](archive/) 保留早期电路和文档。
+
+**以下第 1～5 节描述 `CPU.circ` 基线**，其 SHA-256 为 `6a6693307bf0b727b3a1e855ae663a38ba26e605e92dc192488ee2a3b760173b`。
 
 ## 1. 总体结构
 
@@ -272,3 +269,4 @@ RegData   = PCtoReg ? PCplus4 : memValue
 | 2026-11-03 | 旧版 CPU.circ 加入 lcbeq，文档和测试记录保留供追溯 |
 | 2026-11-05 | 文档切换到当时名为 CPU_new copy 8.circ 的 23 条指令基线，addu/subu 不再列入需求；修正文档对 PC 双 XOR、slt/slti、GRF 写保护的误判；确认用户修改的 PC+4 高位拼接，并通过整机与 NPC 回归 |
 | 2026-11-07 | 按 SHA-256 重新对应历史基线与后续工作版本，保留全部文件原路径；补充手工镜像说明。本次未运行电路仿真 |
+| 2026-11-10 | 基线去重，扩展电路按新增指令命名并统一图面，更新版本索引 |
