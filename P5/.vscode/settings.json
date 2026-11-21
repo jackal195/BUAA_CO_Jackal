@@ -1,0 +1,42 @@
+{
+  "co.project.profile": "P5",
+  "co.project.overrides": {
+    ".": { "profile": "P5", "topModule": "mips" },
+    "movz": { "profile": "P5", "topModule": "mips" },
+    "1 copy 3": { "profile": "P5", "topModule": "mips" },
+    "lwtxr": { "profile": "P5", "topModule": "mips" },
+    "cco": { "profile": "P5", "topModule": "mips" },
+    "1 copy 6": { "profile": "P5", "topModule": "mips" },
+    "1 copy 7": { "profile": "P5", "topModule": "mips" },
+    "1 copy 8": { "profile": "P5", "topModule": "mips" },
+    "1 copy 9": { "profile": "P5", "topModule": "mips" },
+    "1 copy 10": { "profile": "P5", "topModule": "mips" },
+    "1 copy 11": { "profile": "P5", "topModule": "mips" },
+    "1 copy 12": { "profile": "P5", "topModule": "mips" },
+    "1 copy 13": { "profile": "P5", "topModule": "mips" },
+    "1 copy 14": { "profile": "P5", "topModule": "mips" },
+    "bgtzl": { "profile": "P5", "topModule": "mips" },
+    "clo": { "profile": "P5", "topModule": "mips" }
+  },
+  "co.verilog.projects": {
+    "root": [
+      "ALU.v", "CMP.v", "Controller.v", "DEreg.v", "DM.v", "EMreg.v",
+      "EXT.v", "FDreg.v", "GRF.v", "IM.v", "MWreg.v", "NPC.v", "PC.v", "mips.v"
+    ],
+    "movz": ["movz"],
+    "1 copy 3": ["1 copy 3"],
+    "lwtxr": ["lwtxr"],
+    "cco": ["cco"],
+    "1 copy 6": ["1 copy 6"],
+    "1 copy 7": ["1 copy 7"],
+    "1 copy 8": ["1 copy 8"],
+    "1 copy 9": ["1 copy 9"],
+    "1 copy 10": ["1 copy 10"],
+    "1 copy 11": ["1 copy 11"],
+    "1 copy 12": ["1 copy 12"],
+    "1 copy 13": ["1 copy 13"],
+    "1 copy 14": ["1 copy 14"],
+    "bgtzl": ["bgtzl"],
+    "clo": ["clo"]
+  }
+}
