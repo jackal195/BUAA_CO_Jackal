@@ -4,8 +4,8 @@ module FDreg (
     input FD_en,
     input FD_clear,
     input [31:0] F_Instr,
-    input [31:0] F_PCplus8, // 注意这里是 PC+8
-    input [31:0] F_PC,      // 为了扩展性，额外流水一个 PC
+    input [31:0] F_PCplus8, // note: this is PC+8
+    input [31:0] F_PC,      // an extra pipelined PC for extensibility
 
     output reg [31:0] D_Instr,
     output reg [31:0] D_PCplus8,

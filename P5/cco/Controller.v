@@ -108,28 +108,28 @@ module Controller (
                      (tunnel_beq | tunnel_bne | tunnel_blez) ? 2'b11 :
                      2'b00;
 
-    assign t_rs = (tunnel_add)      ? 4'h1 : // E级读取两个寄存器
-                  (tunnel_sub)      ? 4'h1 : // E级读取两个寄存器
-                  (tunnel_addiu)    ? 4'h1 : // rt 是目的寄存器
-                  (tunnel_xori)     ? 4'h1 : // rt 是目的寄存器
-                  (tunnel_lui)      ? 4'hf : // 不读取 rs
-                  (tunnel_lw)       ? 4'h1 : // rt 是目的寄存器
-                  (tunnel_sw)       ? 4'h1 : // rs 在E级算地址，rt 在M级写内存
-                  (tunnel_beq)      ? 4'h0 : // D级比较两个寄存器
-                  (tunnel_bne)      ? 4'h0 : // D级比较两个寄存器
-                  (tunnel_j)        ? 4'hf : // 不读寄存器
-                  (tunnel_jal)      ? 4'hf : // 不读寄存器
-                  (tunnel_jr)       ? 4'h0 : // 只读rs
-                  (tunnel_jalr)     ? 4'h0 : // 只读rs
-                  (tunnel_sll)      ? 4'hf : // rt在E级被左移
-                  (tunnel_sllv)     ? 4'h1 : // rs 是移位量，rt 是被移位数据
-                  (tunnel_slt)      ? 4'h1 : // E 级比较两个寄存器
-                  (tunnel_slti)     ? 4'h1 : // rt 是目的寄存器
-                  (tunnel_blez)     ? 4'h0 : // 只在 D 级读取 rs
-                  (tunnel_lh)       ? 4'h1 : // rt 是目的寄存器
-                  (tunnel_sh)       ? 4'h1 : // rt 在 M 级写内存
-                  (tunnel_lb)       ? 4'h1 : // rt 是目的寄存器
-                  (tunnel_sb)       ? 4'h1 : // rt 在 M 级写内存
+    assign t_rs = (tunnel_add)      ? 4'h1 : // reads two registers in E stage
+                  (tunnel_sub)      ? 4'h1 : // reads two registers in E stage
+                  (tunnel_addiu)    ? 4'h1 : // rt is the destination register
+                  (tunnel_xori)     ? 4'h1 : // rt is the destination register
+                  (tunnel_lui)      ? 4'hf : // rs is not read
+                  (tunnel_lw)       ? 4'h1 : // rt is the destination register
+                  (tunnel_sw)       ? 4'h1 : // rs computes the address in E, rt writes memory in M
+                  (tunnel_beq)      ? 4'h0 : // compares two registers in D stage
+                  (tunnel_bne)      ? 4'h0 : // compares two registers in D stage
+                  (tunnel_j)        ? 4'hf : // no register is read
+                  (tunnel_jal)      ? 4'hf : // no register is read
+                  (tunnel_jr)       ? 4'h0 : // reads rs only
+                  (tunnel_jalr)     ? 4'h0 : // reads rs only
+                  (tunnel_sll)      ? 4'hf : // rt is left-shifted in E stage
+                  (tunnel_sllv)     ? 4'h1 : // rs is the shift amount, rt is the data to be shifted
+                  (tunnel_slt)      ? 4'h1 : // compares two registers in E stage
+                  (tunnel_slti)     ? 4'h1 : // rt is the destination register
+                  (tunnel_blez)     ? 4'h0 : // reads rs in D stage only
+                  (tunnel_lh)       ? 4'h1 : // rt is the destination register
+                  (tunnel_sh)       ? 4'h1 : // rt writes memory in M stage
+                  (tunnel_lb)       ? 4'h1 : // rt is the destination register
+                  (tunnel_sb)       ? 4'h1 : // rt writes memory in M stage
                   (tunnel_ori)      ? 4'h1 :
                   (tunnel_cco)      ? 4'h1 :
                   4'hf ;

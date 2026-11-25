@@ -1,17 +1,17 @@
 module CMP (
     input  [31:0] inputA,
     input  [31:0] inputB,
-    input  [1:0]  BranchType,
+    input  [2:0]  BranchType,
     output        zero,
     output        Asmall
 );
 
 
-    localparam [1:0]
-        BR_NONE = 2'b00,
-        BR_EQ   = 2'b01,
-        BR_NE   = 2'b10,
-        BR_LEZ  = 2'b11;
+    localparam [2:0]
+        BR_NONE = 3'b000,
+        BR_EQ   = 3'b001,
+        BR_NE   = 3'b010,
+        BR_LEZ  = 3'b011;
 
     wire        AequalsB    = (inputA == inputB);
     wire        AsmallB     = ($signed(inputA) < $signed(inputB));

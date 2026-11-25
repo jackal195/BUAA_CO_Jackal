@@ -1,42 +1,174 @@
 {
   "co.project.profile": "P5",
   "co.project.overrides": {
-    ".": { "profile": "P5", "topModule": "mips" },
-    "movz": { "profile": "P5", "topModule": "mips" },
-    "1 copy 3": { "profile": "P5", "topModule": "mips" },
-    "lwtxr": { "profile": "P5", "topModule": "mips" },
-    "cco": { "profile": "P5", "topModule": "mips" },
-    "1 copy 6": { "profile": "P5", "topModule": "mips" },
-    "1 copy 7": { "profile": "P5", "topModule": "mips" },
-    "1 copy 8": { "profile": "P5", "topModule": "mips" },
-    "1 copy 9": { "profile": "P5", "topModule": "mips" },
-    "1 copy 10": { "profile": "P5", "topModule": "mips" },
-    "1 copy 11": { "profile": "P5", "topModule": "mips" },
-    "1 copy 12": { "profile": "P5", "topModule": "mips" },
-    "1 copy 13": { "profile": "P5", "topModule": "mips" },
-    "1 copy 14": { "profile": "P5", "topModule": "mips" },
-    "bgtzl": { "profile": "P5", "topModule": "mips" },
-    "clo": { "profile": "P5", "topModule": "mips" }
+    ".": {
+      "profile": "P5",
+      "topModule": "mips"
+    },
+    "movz": {
+      "profile": "P5",
+      "topModule": "mips"
+    },
+    "1 copy 3": {
+      "profile": "P5",
+      "topModule": "mips"
+    },
+    "lwtxr": {
+      "profile": "P5",
+      "topModule": "mips"
+    },
+    "cco": {
+      "profile": "P5",
+      "topModule": "mips"
+    },
+    "bgezall": {
+      "profile": "P5",
+      "topModule": "mips"
+    },
+    "lwso": {
+      "profile": "P5",
+      "topModule": "mips"
+    },
+    "cmco": {
+      "profile": "P5",
+      "topModule": "mips"
+    },
+    "blezalc": {
+      "profile": "P5",
+      "topModule": "mips"
+    },
+    "lrm": {
+      "profile": "P5",
+      "topModule": "mips"
+    },
+    "swc": {
+      "profile": "P5",
+      "topModule": "mips"
+    },
+    "bonall": {
+      "profile": "P5",
+      "topModule": "mips"
+    },
+    "bgtzl": {
+      "profile": "P5",
+      "topModule": "mips"
+    },
+    "clo": {
+      "profile": "P5",
+      "topModule": "mips"
+    },
+    "1 copy 16": {
+      "profile": "P5",
+      "topModule": "mips"
+    },
+    "1 copy 17": {
+      "profile": "P5",
+      "topModule": "mips"
+    },
+    "1 copy 18": {
+      "profile": "P5",
+      "topModule": "mips"
+    },
+    "1 copy 19": {
+      "profile": "P5",
+      "topModule": "mips"
+    },
+    "1 copy 20": {
+      "profile": "P5",
+      "topModule": "mips"
+    },
+    "lhogez": {
+      "profile": "P5",
+      "topModule": "mips"
+    },
+    "bltzalx": {
+      "profile": "P5",
+      "topModule": "mips"
+    },
+    "addei": {
+      "profile": "P5",
+      "topModule": "mips"
+    }
   },
   "co.verilog.projects": {
     "root": [
-      "ALU.v", "CMP.v", "Controller.v", "DEreg.v", "DM.v", "EMreg.v",
-      "EXT.v", "FDreg.v", "GRF.v", "IM.v", "MWreg.v", "NPC.v", "PC.v", "mips.v"
+      "ALU.v",
+      "CMP.v",
+      "Controller.v",
+      "DEreg.v",
+      "DM.v",
+      "EMreg.v",
+      "EXT.v",
+      "FDreg.v",
+      "GRF.v",
+      "IM.v",
+      "MWreg.v",
+      "NPC.v",
+      "PC.v",
+      "mips.v"
     ],
-    "movz": ["movz"],
-    "1 copy 3": ["1 copy 3"],
-    "lwtxr": ["lwtxr"],
-    "cco": ["cco"],
-    "1 copy 6": ["1 copy 6"],
-    "1 copy 7": ["1 copy 7"],
-    "1 copy 8": ["1 copy 8"],
-    "1 copy 9": ["1 copy 9"],
-    "1 copy 10": ["1 copy 10"],
-    "1 copy 11": ["1 copy 11"],
-    "1 copy 12": ["1 copy 12"],
-    "1 copy 13": ["1 copy 13"],
-    "1 copy 14": ["1 copy 14"],
-    "bgtzl": ["bgtzl"],
-    "clo": ["clo"]
+    "movz": [
+      "movz"
+    ],
+    "1 copy 3": [
+      "1 copy 3"
+    ],
+    "lwtxr": [
+      "lwtxr"
+    ],
+    "cco": [
+      "cco"
+    ],
+    "bgezall": [
+      "bgezall"
+    ],
+    "lwso": [
+      "lwso"
+    ],
+    "cmco": [
+      "cmco"
+    ],
+    "blezalc": [
+      "blezalc"
+    ],
+    "lrm": [
+      "lrm"
+    ],
+    "swc": [
+      "swc"
+    ],
+    "bonall": [
+      "bonall"
+    ],
+    "bgtzl": [
+      "bgtzl"
+    ],
+    "clo": [
+      "clo"
+    ],
+    "1 copy 16": [
+      "1 copy 16"
+    ],
+    "1 copy 17": [
+      "1 copy 17"
+    ],
+    "1 copy 18": [
+      "1 copy 18"
+    ],
+    "1 copy 19": [
+      "1 copy 19"
+    ],
+    "1 copy 20": [
+      "1 copy 20"
+    ],
+    "lhogez": [
+      "lhogez"
+    ],
+    "bltzalx": [
+      "bltzalx"
+    ],
+    "addei": [
+      "addei"
+    ]
   }
 }

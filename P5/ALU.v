@@ -12,7 +12,8 @@ module ALU (
               op_AxorB        = 4'b0011,
               op_Bleftshift16 = 4'b0100,
               op_BsllC        = 4'b0101,
-              op_BsllvA       = 4'b0110;
+              op_BsllvA       = 4'b0110,
+              op_SLT          = 4'b0111;
 
     wire [31:0] AplusB       = inputA + inputB;
     wire [31:0] AsubB        = inputA - inputB;
@@ -23,6 +24,7 @@ module ALU (
     wire [31:0] BsllvA       = inputB << (inputA[4:0]);
     wire        AequalsB    = (inputA == inputB);
     wire        AsmallB     = ($signed(inputA) < $signed(inputB));
+    wire [31:0] ABslt       = ($signed(inputA) < $signed(inputB)) ? 32'd1 : 32'd0;
     wire        AnotEqualsB = ~(inputA == inputB);
     wire        AleZero     = ($signed(inputA) <= 32'sb0);
 
@@ -33,5 +35,6 @@ module ALU (
                      (ALUop == op_Bleftshift16) ? Bleftshift16 :
                      (ALUop == op_BsllC)        ? BsllC :
                      (ALUop == op_BsllvA)       ? BsllvA :
+                     (ALUop == op_SLT)          ? ABslt :
                      32'b0;
 endmodule

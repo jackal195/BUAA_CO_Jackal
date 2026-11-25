@@ -18,13 +18,13 @@ module mips (
     wire [1:0] D_NPC_Sel;
     wire D_EXtop;
     wire D_Regra;
-    wire [1:0] D_BranchType;
+    wire [2:0] D_BranchType;
     wire [3:0] D_t_rs;
     wire [3:0] D_t_rt;
     wire [3:0] D_t;
 
     // D Instruction
-    // 每一级都要解析一次指令
+    // the instruction is decoded again at every stage
     wire [31:0] D_Instr;
     wire [5:0] D_Funct;
     wire [4:0] D_rs;
@@ -49,7 +49,7 @@ module mips (
     wire D_zero;
 
     // pipeline
-    // 从 F 级流水线进入 D 级的数据
+    // data pipelined from F to D stage
     wire [31:0] D_PCplus8;
     wire [31:0] D_PC;
 
@@ -57,7 +57,7 @@ module mips (
     // E Controller
     wire E_ALUsrc;
     wire [3:0] E_ALUop;
-    wire [1:0] E_BranchType;
+    wire [2:0] E_BranchType;
     wire [3:0] E_t_rs;
     wire [3:0] E_t_rt;
     wire [3:0] E_t;
@@ -79,7 +79,7 @@ module mips (
     wire [31:0] E_outputA;
 
     // pipeline
-    // 从 D 级流水线进入 E 级的数据
+    // data pipelined from D to E stage
     wire [31:0] E_PCplus8;
     wire [31:0] E_PC;
     wire [31:0] E_RD1;
@@ -91,7 +91,6 @@ module mips (
     // M Controller
     wire M_MemWrite;
     wire [1:0] M_MemSize;
-    wire [5:0] M_type;
     wire [3:0] M_t_rs;
     wire [3:0] M_t_rt;
     wire [3:0] M_t;
@@ -113,7 +112,7 @@ module mips (
     wire [31:0] M_data;
 
     // pipeline
-    // 从 E 级流水线进入 M 级的数据
+    // data pipelined from E to M stage
     wire [31:0] M_PCplus8;
     wire [31:0] M_PC;
     wire [31:0] M_outputA;
@@ -125,7 +124,6 @@ module mips (
     wire W_MemtoReg;
     wire W_RegWrite;
     wire W_PCtoReg;
-    wire [5:0] W_type;
     wire [3:0] W_t_rs;
     wire [3:0] W_t_rt;
     wire [3:0] W_t;
@@ -146,7 +144,7 @@ module mips (
     wire [31:0] W_WD_Reg;
 
     // pipeline
-    // 从 M 级流水线进入 W 级的数据
+    // data pipelined from M to W stage
     wire [31:0] W_PCplus8;
     wire [31:0] W_PC;
     wire [31:0] W_outputA;
@@ -154,15 +152,15 @@ module mips (
 
     // Forwarding
     // fixed data
-    // 转发之后的修正值
-    wire [31:0] D_fixedRD1; // CMP模块的inputA和inputB
+    // corrected values after forwarding
+    wire [31:0] D_fixedRD1; // inputA and inputB of CMP
     wire [31:0] D_fixedRD2;
     wire [31:0] E_fixedRD1;
     wire [31:0] E_fixedRD2;
-    wire [31:0] M_fixedRD2; // DM模块的WD接口需要rt寄存器的值
+    wire [31:0] M_fixedRD2; // DM's WD port needs the value of rt
 
     // t_use and t_new
-    // 将t_rs t_rt t减去对应流水线级数
+    // subtract the stage offset from t_rs, t_rt and t
     // D stage
     wire [3:0] D_t_rsuse;
     wire [3:0] D_t_rtuse;
@@ -184,12 +182,12 @@ module mips (
     wire [3:0] W_t_new;
 
     // isPCplus8
-    // 判断转发的起点是否是PC+8
+    // check whether the forwarding source is PC+8
     wire E_isPCplus8;
     wire M_isPCplus8;
 
     // Forwarding
-    // 转发数据通路（15条）
+    // forwarding paths (15 in total)
     wire D_RD1_from_E_PCplus8;
     wire D_RD2_from_E_PC_plus8;
 
@@ -211,7 +209,7 @@ module mips (
 
     // Stall and pipeline control
     // pipeline reg
-    // PC 模块和流水线寄存器控制信号
+    // control signals for PC and pipeline registers
     wire PC_en;
     wire FD_en;
     wire DE_en;
@@ -224,7 +222,7 @@ module mips (
     wire MW_clear;
 
     // Stall and pipeline control
-    // 阻塞发生信号
+    // stall signal
     wire D_stall;
 
     // F stage
@@ -297,7 +295,7 @@ module mips (
         .ext32 (D_ext32)
     );
 
-    // inputA 和 inputB 连接的是修正值 D_fixedRD1 和 D_fixedRD2
+    // inputA and inputB are connected to the corrected values D_fixedRD1 and D_fixedRD2
     CMP CMP (
         .inputA     (D_fixedRD1),
         .inputB     (D_fixedRD2),
@@ -481,7 +479,7 @@ module mips (
                       (W_MemtoReg) ? W_data : W_outputA;
 
     // fixed data
-    // 这里一定要注意多个转发同时发生的优先级，即转发起点 E > M > W
+    // note the priority when several forwardings occur at once: source E > M > W
     assign D_fixedRD1 = (D_RD1_from_E_PCplus8) ? E_PCplus8 :
                         (D_RD1_from_M_PCplus8) ? M_PCplus8 :
                         (D_RD1_from_M)         ? M_outputA :
@@ -534,13 +532,13 @@ module mips (
     assign W_t_new = (W_t == 4'hf) ? 4'hf :
                      (W_t >= 4'h3) ? (W_t - 4'h3) : 4'h0;
 
-    // 转发判断条件
-    //  1.是否是 isPCplus8
-    //  2.寄存器编号是否是 0
-    //  3.转发起点和终点寄存器是否相同
-    //  4.t_use 值是否存在
-    //  5.t_new 值是否存在
-    //  6.t_use 是否大于等于 t_new
+    // forwarding conditions
+    //  1. whether the source is PC+8
+    //  2. whether the register number is 0
+    //  3. whether the source and destination registers match
+    //  4. whether t_use is valid
+    //  5. whether t_new is valid
+    //  6. whether t_use >= t_new
 
     assign D_RD1_from_E_PCplus8 = (E_isPCplus8 && E_A3 != 5'b00000 &&
                                   D_rs == E_A3 && D_t_rsuse != 4'hf &&
@@ -615,23 +613,26 @@ module mips (
     // stall
     // pipeline reg
     assign PC_en = (D_stall) ? 1'b0 : 1'b1;
+    // keep PC unchanged during a stall
     assign FD_en = (D_stall) ? 1'b0 : 1'b1;
+    // keep all D-stage data unchanged
     assign DE_en = 1'b1;
     assign EM_en = 1'b1;
     assign MW_en = 1'b1;
 
     assign FD_clear = 1'b0;
     assign DE_clear = (D_stall) ? 1'b1 : 1'b0;
+    // inject a NOP bubble into E stage
     assign EM_clear = 1'b0;
     assign MW_clear = 1'b0;
 
     //stall
-    // 判断条件
-    // 1.寄存器编号是否为0
-    // 2.转发起点和终点寄存器是否相同
-    // 3.t_use 值是否存在
-    // 4.t_new 值是否存在
-    // 5. t_use 是否小于 t_new
+    // conditions
+    //  1. whether the register number is 0
+    //  2. whether the source and destination registers match
+    //  3. whether t_use is valid
+    //  4. whether t_new is valid
+    //  5. whether t_use < t_new
     assign D_stall =
         (E_A3 != 5'b00000 && D_rs == E_A3 &&
          D_t_rsuse != 4'hf && E_t_new != 4'hf &&
@@ -651,4 +652,6 @@ module mips (
         (W_A3 != 5'b00000 && D_rt == W_A3 &&
          D_t_rtuse != 4'hf && W_t_new != 4'hf &&
          D_t_rtuse < W_t_new) ? 1'b1 : 1'b0;
+
+        // only need to check for a stall while the next instruction is in D stage
 endmodule
