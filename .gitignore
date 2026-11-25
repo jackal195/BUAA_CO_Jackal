@@ -3,3 +3,6 @@
 
 # 他人提供的参考电路，仅本地保留
 P3/archive/external/
+
+# ISE / 工具缓存
+.co/
