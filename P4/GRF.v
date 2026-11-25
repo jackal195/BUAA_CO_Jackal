@@ -27,9 +27,9 @@ module GRF (
         else begin
             if (WE) begin
                 if (A3 != 5'b0) begin
-                    GRFs[A3] <= WD;
-                end
-                $display("@%h: $%d <= %h", PC, A3, WD);
+                        GRFs[A3] <= WD;
+                        $display("@%h: $%d <= %h", PC, A3, WD);
+                    end
             end
         end
     end

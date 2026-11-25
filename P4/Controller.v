@@ -11,7 +11,7 @@ module Controller (
     output       Regra,
     output       Regnum,
     output [1:0] MemSize,
-    output [1:0] BranchType,
+    output [2:0] BranchType,
     output [1:0] NPC_sel,
     output [3:0] ALUop
 );
@@ -25,11 +25,11 @@ module Controller (
         ALU_SLL  = 4'b0101,
         ALU_SLLV = 4'b0110;
 
-    localparam [1:0]
-        BR_NONE = 2'b00,
-        BR_EQ   = 2'b01,
-        BR_NE   = 2'b10,
-        BR_LEZ  = 2'b11;
+    localparam [2:0]
+        BR_NONE = 3'b000,
+        BR_EQ   = 3'b001,
+        BR_NE   = 3'b010,
+        BR_LEZ  = 3'b011;
 
     parameter add   = 5'b00001,
               sub   = 5'b00010,

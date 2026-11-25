@@ -1,0 +1,58 @@
+{
+  "co.project.profile": "P4",
+  "co.verilog.projects": {
+    "P4_base": [
+      "ALU.v",
+      "Controller.v",
+      "DM.v",
+      "EXT.v",
+      "GRF.v",
+      "IM.v",
+      "NPC.v",
+      "PC.v",
+      "main.v"
+    ],
+    "Archive": [
+      "Archive"
+    ],
+    "test_eam": [
+      "test_eam"
+    ],
+    "test1 copy": [
+      "test1 copy"
+    ],
+    "test_bomez": [
+      "test_bomez"
+    ],
+    "test1 copy 2": [
+      "test1 copy 2"
+    ],
+    "test1 copy 3": [
+      "test1 copy 3"
+    ],
+    "test1 copy 4": [
+      "test1 copy 4"
+    ],
+    "test1 copy 5": [
+      "test1 copy 5"
+    ],
+    "test_lhboc": [
+      "test_lhboc"
+    ],
+    "test_spe": [
+      "test_spe"
+    ],
+    "test_cabc": [
+      "test_cabc"
+    ],
+    "test_bnezalc": [
+      "test_bnezalc"
+    ],
+    "test_lwrr": [
+      "test_lwrr"
+    ],
+    "test_rlb": [
+      "test_rlb"
+    ]
+  }
+}

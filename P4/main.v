@@ -27,7 +27,7 @@ module mips (
     wire       Regra;
     wire       Regnum;
     wire [1:0] MemSize;
-    wire [1:0] BranchType;
+    wire [2:0] BranchType;
     wire [1:0] NPC_sel;
     wire [3:0] ALUop;
 

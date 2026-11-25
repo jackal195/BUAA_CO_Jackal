@@ -72,4 +72,4 @@ module DM (
                      (MemSize == 2'b10) ? {{16{lh_output[15]}}, lh_output} :
                      32'b0;
 
-endmodule;
+endmodule
