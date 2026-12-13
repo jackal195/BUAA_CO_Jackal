@@ -62,7 +62,6 @@ module CPU (
     wire [4:0] D_rs;
     wire [4:0] D_rt;
     wire [4:0] D_rd;
-    wire [4:0] D_shamt;
     wire [5:0] D_OpCode;
     wire [15:0] D_imm16;
     wire [25:0] D_imm26;
@@ -89,7 +88,6 @@ module CPU (
     // E Controller
     wire E_ALUsrc;
     wire [3:0] E_ALUop;
-    wire [2:0] E_BranchType;
     wire [3:0] E_t_rs;
     wire [3:0] E_t_rt;
     wire [3:0] E_t;
@@ -111,7 +109,6 @@ module CPU (
     wire [4:0] E_rs;
     wire [4:0] E_rt;
     wire [4:0] E_rd;
-    wire [4:0] E_shamt;
     wire [5:0] E_Funct;
     wire [15:0] E_imm16;
     wire [25:0] E_imm26;
@@ -168,7 +165,6 @@ module CPU (
     wire [4:0] M_rs;
     wire [4:0] M_rt;
     wire [4:0] M_rd;
-    wire [4:0] M_shamt;
     wire [5:0] M_Funct;
     wire [15:0] M_imm16;
     wire [25:0] M_imm26;
@@ -206,7 +202,6 @@ module CPU (
     wire [4:0] W_rs;
     wire [4:0] W_rt;
     wire [4:0] W_rd;
-    wire [4:0] W_shamt;
     wire [5:0] W_Funct;
     wire [15:0] W_imm16;
     wire [25:0] W_imm26;
@@ -426,7 +421,6 @@ module CPU (
         .start      (E_start),
         .MDType     (E_MDType),
         .isPCplus8  (E_isPCplus8),
-        .BranchType (E_BranchType),
         .ALUop      (E_ALUop),
         .t_rs       (E_t_rs),
         .t_rt       (E_t_rt),
@@ -437,7 +431,6 @@ module CPU (
         .inputA  (E_inputA),
         .inputB  (E_inputB),
         .ALUop   (E_ALUop),
-        .shamt   (E_shamt),
         .outputA (E_outputA)
     );
 
@@ -589,7 +582,6 @@ module CPU (
     assign D_rs = D_Instr[25:21];
     assign D_rt = D_Instr[20:16];
     assign D_rd = D_Instr[15:11];
-    assign D_shamt = D_Instr[10:6];
     assign D_Funct = D_Instr[5:0];
     assign D_imm16 = D_Instr[15:0];
     assign D_imm26 = D_Instr[25:0];
@@ -611,7 +603,6 @@ module CPU (
     assign E_rs = E_Instr[25:21];
     assign E_rt = E_Instr[20:16];
     assign E_rd = E_Instr[15:11];
-    assign E_shamt = E_Instr[10:6];
     assign E_Funct = E_Instr[5:0];
     assign E_imm16 = E_Instr[15:0];
     assign E_imm26 = E_Instr[25:0];
@@ -645,7 +636,6 @@ module CPU (
     assign M_rs = M_Instr[25:21];
     assign M_rt = M_Instr[20:16];
     assign M_rd = M_Instr[15:11];
-    assign M_shamt = M_Instr[10:6];
     assign M_Funct = M_Instr[5:0];
     assign M_imm16 = M_Instr[15:0];
     assign M_imm26 = M_Instr[25:0];
@@ -686,7 +676,6 @@ module CPU (
     assign W_rs = W_Instr[25:21];
     assign W_rt = W_Instr[20:16];
     assign W_rd = W_Instr[15:11];
-    assign W_shamt = W_Instr[10:6];
     assign W_Funct = W_Instr[5:0];
     assign W_imm16 = W_Instr[15:0];
     assign W_imm26 = W_Instr[25:0];

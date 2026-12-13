@@ -1,3 +1,17 @@
+// Controller: decodes one instruction. Every pipeline stage has its own
+// instance and uses only the outputs it needs.
+//
+// Supported instructions (anything else raises RI):
+//   nop, add, sub, and, or, slt, sltu, lui
+//   addi, andi, ori
+//   lb, lh, lw, sb, sh, sw
+//   mult, multu, div, divu, mfhi, mflo, mthi, mtlo
+//   beq, bne, jal, jr
+//   mfc0, mtc0, eret, syscall
+//
+// T values (cycles counted from D = 0, 4'hf = not used / not written):
+//   t_rs / t_rt : stage that reads rs / rt   (0 = D, 1 = E, 2 = M)
+//   t           : stage whose result is ready (2 = after E, 3 = after M, 0 = jal's PC+8)
 module Controller (
     input  [5:0] opcode,
     input  [5:0] funct,
@@ -5,34 +19,33 @@ module Controller (
     input  [4:0] rs,
     input [31:0] Instr,
     output       RegWrite,
-    output       EXTop,
-    output       ALUsrc,
-    output       RegDst,
+    output       EXTop,      // 1 = sign extend imm16
+    output       ALUsrc,     // 1 = ALU input B is imm
+    output       RegDst,     // 1 = write rd
     output       MemtoReg,
     output       PCtoReg,
-    output       Regra,
-    output       mffix,
-    output       start,
-    output       cpzfix,
-    output       cpzWrite,
-    output       Regnum,
-    output [1:0] MemSize,
+    output       Regra,      // 1 = write $31
+    output       mffix,      // mfhi / mflo: take MDU output in E
+    output       start,      // mult / div: start the MDU
+    output       cpzfix,     // mfc0: take CP0 output in M
+    output       cpzWrite,   // mtc0
+    output [1:0] MemSize,    // 00 = word, 01 = byte, 10 = half
     output [2:0] BranchType,
     output [2:0] LoadType,
     output [2:0] StoreType,
     output [3:0] MDType,
     output [1:0] NPC_sel,
     output [3:0] ALUop,
-    output isPCplus8,
+    output       isPCplus8,  // result is PC + 8 (jal)
     output [3:0] t_rs,
     output [3:0] t_rt,
-    output isSyscall,  // instruction is syscall
-    output isEret,  // instruction is eret
-    output isRI,    // reserved (unknown) instruction
-    output isLoad,  // lw / lh /lb / lhu
-    output isStore, // sw / sh / sb
-    output ovAdd, // add / addi : must check add overflow 
-    output ovSub, // sub : must check sub overflow 
+    output       isSyscall,
+    output       isEret,
+    output       isRI,       // reserved (unknown) instruction
+    output       isLoad,
+    output       isStore,
+    output       ovAdd,      // add / addi / address calculation: check add overflow
+    output       ovSub,      // sub: check sub overflow
     output [3:0] t
 );
 
@@ -40,35 +53,21 @@ module Controller (
         ALU_ADD  = 4'b0000,
         ALU_SUB  = 4'b0001,
         ALU_OR   = 4'b0010,
-        ALU_XOR  = 4'b0011,
         ALU_LUI  = 4'b0100,
-        ALU_SLL  = 4'b0101,
-        ALU_SLLV = 4'b0110,
         ALU_SLT  = 4'b0111,
         ALU_AND  = 4'b1000,
-        ALU_SLTU = 4'b1001,
-        ALU_NOR  = 4'b1010,
-        ALU_SRL  = 4'b1011,
-        ALU_SRA  = 4'b1100,
-        ALU_SRLV = 4'b1101,
-        ALU_SRAV = 4'b1110;
+        ALU_SLTU = 4'b1001;
 
     localparam [2:0]
         BR_NONE = 3'b000,
         BR_EQ   = 3'b001,
-        BR_NE   = 3'b010,
-        BR_LEZ  = 3'b011,
-        BR_GTZ  = 3'b100,
-        BR_LTZ  = 3'b101,
-        BR_GEZ  = 3'b110;
+        BR_NE   = 3'b010;
 
     localparam [2:0]
         LO_NONE = 3'b000,
         LO_LW   = 3'b001,
         LO_LH   = 3'b010,
-        LO_LB   = 3'b011,
-        LO_LHU  = 3'b100,
-        LO_LBU  = 3'b101;
+        LO_LB   = 3'b011;
 
     localparam [2:0]
         ST_NONE = 3'b000,
@@ -77,300 +76,130 @@ module Controller (
         ST_SB   = 3'b011;
 
     localparam [3:0]
-        MD_NONE    = 4'b0000,
-        MD_MULT    = 4'b0001,
-        MD_MULTU   = 4'b0010,
-        MD_DIV     = 4'b0011,
-        MD_DIVU    = 4'b0100,
-        MD_MFHI    = 4'b0101,
-        MD_MFLO    = 4'b0110,
-        MD_MTHI    = 4'b0111,
-        MD_MTLO    = 4'b1000;
+        MD_NONE  = 4'b0000,
+        MD_MULT  = 4'b0001,
+        MD_MULTU = 4'b0010,
+        MD_DIV   = 4'b0011,
+        MD_DIVU  = 4'b0100,
+        MD_MFHI  = 4'b0101,
+        MD_MFLO  = 4'b0110,
+        MD_MTHI  = 4'b0111,
+        MD_MTLO  = 4'b1000;
 
-    wire tunnel_add  = (opcode == 6'b0 && (funct == 6'h20 || funct == 6'h21)) ? 1 : 0;
-    wire tunnel_sub  = (opcode == 6'b0 && (funct == 6'h22 || funct == 6'h23)) ? 1 : 0;
-    wire tunnel_jr   = (opcode == 6'b0 && funct == 6'h08) ? 1 : 0;
-    wire tunnel_jalr = (opcode == 6'b0 && funct == 6'h09) ? 1 : 0;
-    wire tunnel_sll  = (opcode == 6'b0 && funct == 6'h00) ? 1 : 0;
-    wire tunnel_sllv = (opcode == 6'b0 && funct == 6'h04) ? 1 : 0;
-    wire tunnel_slt  = (opcode == 6'b0 && funct == 6'h2a) ? 1 : 0;
-    wire tunnel_and  = (opcode == 6'b0 && funct == 6'h24) ? 1 : 0;
-    wire tunnel_or   = (opcode == 6'b0 && funct == 6'h25) ? 1 : 0;
-    wire tunnel_sltu = (opcode == 6'b0 && funct == 6'h2b) ? 1 : 0;
-    wire tunnel_xor  = (opcode == 6'b0 && funct == 6'h26) ? 1 : 0;
-    wire tunnel_nor  = (opcode == 6'b0 && funct == 6'h27) ? 1 : 0;
-    wire tunnel_srl  = (opcode == 6'b0 && funct == 6'h02) ? 1 : 0;
-    wire tunnel_sra  = (opcode == 6'b0 && funct == 6'h03) ? 1 : 0;
-    wire tunnel_srlv = (opcode == 6'b0 && funct == 6'h06) ? 1 : 0;
-    wire tunnel_srav = (opcode == 6'b0 && funct == 6'h07) ? 1 : 0;
-    wire tunnel_mult    = (opcode == 6'b0 && funct == 6'h18) ? 1 : 0;
-    wire tunnel_multu   = (opcode == 6'b0 && funct == 6'h19) ? 1 : 0;
-    wire tunnel_div     = (opcode == 6'b0 && funct == 6'h1a) ? 1 : 0;
-    wire tunnel_divu    = (opcode == 6'b0 && funct == 6'h1b) ? 1 : 0;
-    wire tunnel_mfhi    = (opcode == 6'b0 && funct == 6'h10) ? 1 : 0;
-    wire tunnel_mflo     = (opcode == 6'b0 && funct == 6'h12) ? 1 : 0;
-    wire tunnel_mthi    = (opcode == 6'b0 && funct == 6'h11) ? 1 : 0;
-    wire tunnel_mtlo    = (opcode == 6'b0 && funct == 6'h13) ? 1 : 0;
-    wire tunnel_mfcz    = (opcode == 6'b010000 && rs == 5'b00000) ? 1 : 0;
-    wire tunnel_mtcz    = (opcode == 6'b010000 && rs == 5'b00100) ? 1 : 0;
-    wire tunnel_syscall = (opcode == 6'b000000 && funct == 6'h0c) ? 1 : 0;
-    wire tunnel_eret = (Instr == 32'h42000018) ? 1 : 0;
-    wire tunnel_addov = (opcode == 6'b000000 && funct == 6'h20) ? 1 : 0;
-    wire tunnel_subov = (opcode == 6'b000000 && funct == 6'h22) ? 1 : 0;
+    // ---------------- decode ----------------
+    wire R = (opcode == 6'b000000);
 
-    wire tunnel_addiu = (opcode == 6'h09) ? 1 : 0;
-    wire tunnel_addi  = (opcode == 6'h08) ? 1 : 0;
-    wire tunnel_andi  = (opcode == 6'h0c) ? 1 : 0;
-    wire tunnel_xori  = (opcode == 6'h0e) ? 1 : 0;
-    wire tunnel_lui   = (opcode == 6'h0f) ? 1 : 0;
-    wire tunnel_lw    = (opcode == 6'h23) ? 1 : 0;
-    wire tunnel_sw    = (opcode == 6'h2b) ? 1 : 0;
-    wire tunnel_beq   = (opcode == 6'h04) ? 1 : 0;
-    wire tunnel_bne   = (opcode == 6'h05) ? 1 : 0;
-    wire tunnel_j     = (opcode == 6'h02) ? 1 : 0;
-    wire tunnel_jal   = (opcode == 6'h03) ? 1 : 0;
-    wire tunnel_ori   = (opcode == 6'h0d) ? 1 : 0;
-    wire tunnel_slti  = (opcode == 6'h0a) ? 1 : 0;
-    wire tunnel_blez  = (opcode == 6'h06) ? 1 : 0;
-    wire tunnel_lh    = (opcode == 6'h21) ? 1 : 0;
-    wire tunnel_sh    = (opcode == 6'h29) ? 1 : 0;
-    wire tunnel_lb    = (opcode == 6'h20) ? 1 : 0;
-    wire tunnel_sb    = (opcode == 6'h28) ? 1 : 0;
-    wire tunnel_sltiu = (opcode == 6'h0b) ? 1 : 0;
-    wire tunnel_lbu   = (opcode == 6'h24) ? 1 : 0;
-    wire tunnel_lhu   = (opcode == 6'h25) ? 1 : 0;
-    wire tunnel_bgtz  = (opcode == 6'h07) ? 1 : 0;
-    wire tunnel_bltz  = (opcode == 6'h01 && rt == 5'd0) ? 1 : 0;
-    wire tunnel_bgez  = (opcode == 6'h01 && rt == 5'd1) ? 1 : 0;
-    wire tunnel_nop   = (Instr == 32'h00000000) ? 1'b1 : 1'b0;
+    wire i_nop     = (Instr == 32'h00000000);
+    wire i_add     = R & (funct == 6'h20);
+    wire i_sub     = R & (funct == 6'h22);
+    wire i_and     = R & (funct == 6'h24);
+    wire i_or      = R & (funct == 6'h25);
+    wire i_slt     = R & (funct == 6'h2a);
+    wire i_sltu    = R & (funct == 6'h2b);
+    wire i_jr      = R & (funct == 6'h08);
+    wire i_syscall = R & (funct == 6'h0c);
+    wire i_mult    = R & (funct == 6'h18);
+    wire i_multu   = R & (funct == 6'h19);
+    wire i_div     = R & (funct == 6'h1a);
+    wire i_divu    = R & (funct == 6'h1b);
+    wire i_mfhi    = R & (funct == 6'h10);
+    wire i_mflo    = R & (funct == 6'h12);
+    wire i_mthi    = R & (funct == 6'h11);
+    wire i_mtlo    = R & (funct == 6'h13);
 
-    assign RegWrite = tunnel_add | tunnel_sub | tunnel_addiu | tunnel_xori | tunnel_lui |
-                      tunnel_lw | tunnel_jal | tunnel_jalr | tunnel_ori | tunnel_sll |
-                      tunnel_sllv | tunnel_slt | tunnel_slti | tunnel_lh | tunnel_lb |
-                      tunnel_mfhi | tunnel_mflo |
-                      tunnel_and | tunnel_or | tunnel_sltu | tunnel_addi | tunnel_andi |
-                      tunnel_xor | tunnel_nor | tunnel_srl | tunnel_sra |
-                      tunnel_srlv | tunnel_srav | tunnel_sltiu | tunnel_lbu | tunnel_lhu | tunnel_mfcz ;
+    wire i_lui  = (opcode == 6'h0f);
+    wire i_addi = (opcode == 6'h08);
+    wire i_andi = (opcode == 6'h0c);
+    wire i_ori  = (opcode == 6'h0d);
+    wire i_lw   = (opcode == 6'h23);
+    wire i_lh   = (opcode == 6'h21);
+    wire i_lb   = (opcode == 6'h20);
+    wire i_sw   = (opcode == 6'h2b);
+    wire i_sh   = (opcode == 6'h29);
+    wire i_sb   = (opcode == 6'h28);
+    wire i_beq  = (opcode == 6'h04);
+    wire i_bne  = (opcode == 6'h05);
+    wire i_jal  = (opcode == 6'h03);
 
-    assign EXTop = tunnel_sltiu | tunnel_lbu | tunnel_lhu |
-                   tunnel_addi | tunnel_addiu | tunnel_lw | tunnel_sw | tunnel_slti | tunnel_lh |
-                   tunnel_sh | tunnel_lb | tunnel_sb;
+    wire i_mfc0 = (opcode == 6'b010000) & (rs == 5'b00000);
+    wire i_mtc0 = (opcode == 6'b010000) & (rs == 5'b00100);
+    wire i_eret = (Instr == 32'h42000018);
 
-    assign ALUsrc = tunnel_sltiu | tunnel_lbu | tunnel_lhu |
-                    tunnel_addi | tunnel_andi | tunnel_addiu | tunnel_xori | tunnel_lui | tunnel_lw |
-                    tunnel_sw | tunnel_ori | tunnel_slti | tunnel_sh |
-                    tunnel_lh | tunnel_lb | tunnel_sb;
-                    
-    assign RegDst = tunnel_xor | tunnel_nor | tunnel_srl | tunnel_sra | tunnel_srlv | tunnel_srav |
-                    tunnel_and | tunnel_or | tunnel_sltu |
-                    tunnel_add | tunnel_sub | tunnel_jalr |
-                    tunnel_sll | tunnel_sllv | tunnel_slt |
-                    tunnel_mfhi | tunnel_mflo;
+    // ---------------- classes ----------------
+    wire calR   = i_add | i_sub | i_and | i_or | i_slt | i_sltu;  // rd <- rs op rt
+    wire calI   = i_addi | i_andi | i_ori;                        // rt <- rs op imm
+    wire load   = i_lw | i_lh | i_lb;
+    wire store  = i_sw | i_sh | i_sb;
+    wire branch = i_beq | i_bne;
+    wire mdCalc = i_mult | i_multu | i_div | i_divu;
+    wire mf     = i_mfhi | i_mflo;
+    wire mt     = i_mthi | i_mtlo;
 
-    assign MemtoReg = tunnel_lw | tunnel_lh | tunnel_lb | tunnel_lbu | tunnel_lhu;
-    assign PCtoReg  = tunnel_jalr | tunnel_jal;
-    assign Regra    = tunnel_jal;
-    assign Regnum   = tunnel_slt | tunnel_slti | tunnel_sltu | tunnel_sltiu;
+    // ---------------- datapath control ----------------
+    assign RegWrite = calR | calI | i_lui | load | i_jal | mf | i_mfc0;
+    assign RegDst   = calR | mf;
+    assign Regra    = i_jal;
+    assign EXTop    = i_addi | load | store;          // andi / ori zero extend
+    assign ALUsrc   = calI | i_lui | load | store;
+    assign MemtoReg = load;
+    assign PCtoReg  = i_jal;
+    assign isPCplus8 = i_jal;
 
-    assign MemSize = ((tunnel_sb | tunnel_lb | tunnel_lbu) == 1'b1) ? 2'b01 :
-                     ((tunnel_sh | tunnel_lh | tunnel_lhu) == 1'b1) ? 2'b10 :
-                     2'b00;
+    assign ALUop = (i_and | i_andi) ? ALU_AND  :
+                   (i_or  | i_ori)  ? ALU_OR   :
+                   i_sub            ? ALU_SUB  :
+                   i_slt            ? ALU_SLT  :
+                   i_sltu           ? ALU_SLTU :
+                   i_lui            ? ALU_LUI  :
+                                      ALU_ADD;      // add, addi, load / store address
 
-    assign LoadType   = tunnel_lbu  ? LO_LBU :
-                        tunnel_lhu  ? LO_LHU :
-                        tunnel_lw   ? LO_LW :
-                        tunnel_lh   ? LO_LH :
-                        tunnel_lb   ? LO_LB :
-                        LO_NONE;
+    assign MemSize   = (i_lb | i_sb) ? 2'b01 :
+                       (i_lh | i_sh) ? 2'b10 : 2'b00;
+    assign LoadType  = i_lw ? LO_LW : i_lh ? LO_LH : i_lb ? LO_LB : LO_NONE;
+    assign StoreType = i_sw ? ST_SW : i_sh ? ST_SH : i_sb ? ST_SB : ST_NONE;
 
-    assign StoreType = tunnel_sw ? ST_SW :
-                       tunnel_sh ? ST_SH :
-                       tunnel_sb ? ST_SB :
-                       ST_NONE ;
+    assign BranchType = i_beq ? BR_EQ : i_bne ? BR_NE : BR_NONE;
+    assign NPC_sel    = i_jal  ? 2'b01 :
+                        i_jr   ? 2'b10 :
+                        branch ? 2'b11 : 2'b00;
 
-    assign MDType = tunnel_mult ? MD_MULT :
-                    tunnel_multu ? MD_MULTU :
-                    tunnel_div ? MD_DIV :
-                    tunnel_divu ? MD_DIVU :
-                    tunnel_mfhi ? MD_MFHI :
-                    tunnel_mflo ? MD_MFLO :
-                    tunnel_mthi ? MD_MTHI :
-                    tunnel_mtlo ? MD_MTLO :
-                    MD_NONE;
+    assign MDType = i_mult  ? MD_MULT  :
+                    i_multu ? MD_MULTU :
+                    i_div   ? MD_DIV   :
+                    i_divu  ? MD_DIVU  :
+                    i_mfhi  ? MD_MFHI  :
+                    i_mflo  ? MD_MFLO  :
+                    i_mthi  ? MD_MTHI  :
+                    i_mtlo  ? MD_MTLO  : MD_NONE;
+    assign mffix = mf;
+    assign start = mdCalc;
 
-    assign BranchType = tunnel_bgtz ? BR_GTZ :
-                        tunnel_bltz ? BR_LTZ :
-                        tunnel_bgez ? BR_GEZ :
-                        tunnel_beq  ? BR_EQ :
-                        tunnel_bne  ? BR_NE :
-                        tunnel_blez ? BR_LEZ :
-                        BR_NONE;
+    assign cpzfix   = i_mfc0;
+    assign cpzWrite = i_mtc0;
 
-    assign ALUop = (tunnel_and | tunnel_andi) ? ALU_AND :
-                   (tunnel_sltu | tunnel_sltiu) ? ALU_SLTU :
-                   (tunnel_slt | tunnel_slti) ? ALU_SLT :
-                   (tunnel_sub)  ? ALU_SUB :
-                   (tunnel_ori | tunnel_or) ? ALU_OR :
-                   (tunnel_xori | tunnel_xor) ? ALU_XOR :
-                   (tunnel_nor)  ? ALU_NOR :
-                   (tunnel_lui)  ? ALU_LUI :
-                   (tunnel_sll)  ? ALU_SLL :
-                   (tunnel_sllv) ? ALU_SLLV :
-                   (tunnel_srl)  ? ALU_SRL :
-                   (tunnel_sra)  ? ALU_SRA :
-                   (tunnel_srlv) ? ALU_SRLV :
-                   (tunnel_srav) ? ALU_SRAV :
-                   ALU_ADD;
+    // ---------------- hazard: Tuse / Tnew ----------------
+    assign t_rs = (branch | i_jr)                         ? 4'h0 :
+                  (calR | calI | load | store | mdCalc | mt) ? 4'h1 :
+                                                              4'hf;
+    assign t_rt = branch                    ? 4'h0 :
+                  (calR | mdCalc)           ? 4'h1 :
+                  (store | i_mtc0)          ? 4'h2 :
+                                              4'hf;
+    assign t    = i_jal                     ? 4'h0 :
+                  (calR | calI | i_lui | mf) ? 4'h2 :
+                  (load | i_mfc0)           ? 4'h3 :
+                                              4'hf;
 
+    // ---------------- exceptions ----------------
+    assign isSyscall = i_syscall;
+    assign isEret    = i_eret;
+    assign isLoad    = load;
+    assign isStore   = store;
+    assign ovAdd     = i_add | i_addi | load | store;
+    assign ovSub     = i_sub;
 
-    assign NPC_sel = (tunnel_j | tunnel_jal)                 ? 2'b01 :
-                     (tunnel_jr | tunnel_jalr)               ? 2'b10 :
-                     (tunnel_beq | tunnel_bne | tunnel_blez |
-                      tunnel_bgtz | tunnel_bltz | tunnel_bgez) ? 2'b11 :
-                     2'b00;
-                    
-    assign cpzfix   = tunnel_mfcz;   // mfc0: select CP0 output into the pipeline
-    assign cpzWrite = tunnel_mtcz;   // mtc0: write enable of CP0
-
-    assign t_rs = (tunnel_bgtz | tunnel_bltz | tunnel_bgez) ? 4'h0 :
-                  (tunnel_xor | tunnel_nor | tunnel_srlv | tunnel_srav |
-                   tunnel_sltiu | tunnel_lbu | tunnel_lhu) ? 4'h1 :
-                  (tunnel_and | tunnel_or | tunnel_sltu | tunnel_addi | tunnel_andi) ? 4'h1 :
-                  (tunnel_add)      ? 4'h1 : // reads two registers in E stage
-                  (tunnel_sub)      ? 4'h1 : // reads two registers in E stage
-                  (tunnel_addiu)    ? 4'h1 : // rt is the destination register
-                  (tunnel_xori)     ? 4'h1 : // rt is the destination register
-                  (tunnel_lui)      ? 4'hf : // rs is not read
-                  (tunnel_lw)       ? 4'h1 : // rt is the destination register
-                  (tunnel_sw)       ? 4'h1 : // rs computes the address in E, rt writes memory in M
-                  (tunnel_beq)      ? 4'h0 : // compares two registers in D stage
-                  (tunnel_bne)      ? 4'h0 : // compares two registers in D stage
-                  (tunnel_j)        ? 4'hf : // no register is read
-                  (tunnel_jal)      ? 4'hf : // no register is read
-                  (tunnel_jr)       ? 4'h0 : // reads rs only
-                  (tunnel_jalr)     ? 4'h0 : // reads rs only
-                  (tunnel_sll)      ? 4'hf : // rt is left-shifted in E stage
-                  (tunnel_sllv)     ? 4'h1 : // rs is the shift amount, rt is the data to be shifted
-                  (tunnel_slt)      ? 4'h1 : // compares two registers in E stage
-                  (tunnel_slti)     ? 4'h1 : // rt is the destination register
-                  (tunnel_blez)     ? 4'h0 : // reads rs in D stage only
-                  (tunnel_lh)       ? 4'h1 : // rt is the destination register
-                  (tunnel_sh)       ? 4'h1 : // rt writes memory in M stage
-                  (tunnel_lb)       ? 4'h1 : // rt is the destination register
-                  (tunnel_sb)       ? 4'h1 : // rt writes memory in M stage
-                  (tunnel_ori)      ? 4'h1 :
-                  (tunnel_mult)     ? 4'h1 :
-                  (tunnel_multu)    ? 4'h1 :
-                  (tunnel_div)      ? 4'h1 :
-                  (tunnel_divu)     ? 4'h1 :
-                  (tunnel_mfhi)     ? 4'hf :
-                  (tunnel_mflo)      ? 4'hf :
-                  (tunnel_mthi)     ? 4'h1 :
-                  (tunnel_mtlo)     ? 4'h1 :
-                  (tunnel_mfcz)     ? 4'hf :
-                  (tunnel_mtcz)     ? 4'hf :
-                  4'hf;
-
-    assign t_rt = (tunnel_xor | tunnel_nor | tunnel_srl | tunnel_sra | tunnel_srlv | tunnel_srav) ? 4'h1 :
-                  (tunnel_and | tunnel_or | tunnel_sltu) ? 4'h1 :
-                  (tunnel_add)      ? 4'h1 :
-                  (tunnel_sub)      ? 4'h1 :
-                  (tunnel_addiu)    ? 4'hf :
-                  (tunnel_xori)     ? 4'hf :
-                  (tunnel_lui)      ? 4'hf :
-                  (tunnel_lw)       ? 4'hf :
-                  (tunnel_sw)       ? 4'h2 :
-                  (tunnel_beq)      ? 4'h0 :
-                  (tunnel_bne)      ? 4'h0 :
-                  (tunnel_j)        ? 4'hf :
-                  (tunnel_jal)      ? 4'hf :
-                  (tunnel_jr)       ? 4'hf :
-                  (tunnel_jalr)     ? 4'hf :
-                  (tunnel_sll)      ? 4'h1 :
-                  (tunnel_sllv)     ? 4'h1 :
-                  (tunnel_slt)      ? 4'h1 :
-                  (tunnel_slti)     ? 4'hf :
-                  (tunnel_blez)     ? 4'hf :
-                  (tunnel_lh)       ? 4'hf :
-                  (tunnel_sh)       ? 4'h2 :
-                  (tunnel_lb)       ? 4'hf :
-                  (tunnel_sb)       ? 4'h2 :
-                  (tunnel_ori)      ? 4'hf :
-                  (tunnel_mult)     ? 4'h1 :
-                  (tunnel_multu)    ? 4'h1 :
-                  (tunnel_div)      ? 4'h1 :
-                  (tunnel_divu)     ? 4'h1 :
-                  (tunnel_mfhi)     ? 4'hf :
-                  (tunnel_mflo)      ? 4'hf :
-                  (tunnel_mthi)     ? 4'hf :
-                  (tunnel_mtlo)     ? 4'hf :
-                  (tunnel_mfcz)     ? 4'hf :
-                  (tunnel_mtcz)     ? 4'h2 :
-                  4'hf ;
-
-    assign t    = (tunnel_lbu | tunnel_lhu) ? 4'h3 :
-                  (tunnel_xor | tunnel_nor | tunnel_srl | tunnel_sra |
-                   tunnel_srlv | tunnel_srav | tunnel_sltiu) ? 4'h2 :
-                  (tunnel_and | tunnel_or | tunnel_sltu | tunnel_addi | tunnel_andi) ? 4'h2 :
-                  (tunnel_add)      ? 4'h2 :
-                  (tunnel_sub)      ? 4'h2 :
-                  (tunnel_addiu)    ? 4'h2 :
-                  (tunnel_xori)     ? 4'h2 :
-                  (tunnel_lui)      ? 4'h2 :
-                  (tunnel_lw)       ? 4'h3 :
-                  (tunnel_sw)       ? 4'hf :
-                  (tunnel_beq)      ? 4'hf :
-                  (tunnel_bne)      ? 4'hf :
-                  (tunnel_j)        ? 4'hf :
-                  (tunnel_jal)      ? 4'h0 :
-                  (tunnel_jr)       ? 4'hf :
-                  (tunnel_jalr)     ? 4'h0 :
-                  (tunnel_sll)      ? 4'h2 :
-                  (tunnel_sllv)     ? 4'h2 :
-                  (tunnel_slt)      ? 4'h2 :
-                  (tunnel_slti)     ? 4'h2 :
-                  (tunnel_blez)     ? 4'hf :
-                  (tunnel_lh)       ? 4'h3 :
-                  (tunnel_sh)       ? 4'hf :
-                  (tunnel_lb)       ? 4'h3 :
-                  (tunnel_sb)       ? 4'hf :
-                  (tunnel_ori)      ? 4'h2 :
-                  (tunnel_mult)     ? 4'hf :
-                  (tunnel_multu)    ? 4'hf :
-                  (tunnel_div)      ? 4'hf :
-                  (tunnel_divu)     ? 4'hf :
-                  (tunnel_mfhi)     ? 4'h2 :
-                  (tunnel_mflo)      ? 4'h2 :
-                  (tunnel_mthi)     ? 4'hf :
-                  (tunnel_mtlo)     ? 4'hf :
-                  (tunnel_mfcz)     ? 4'h3 :
-                  (tunnel_mtcz)     ? 4'hf :
-                  4'hf ;
-
-    assign isPCplus8 = tunnel_jal || tunnel_jalr;
-
-    assign mffix = (tunnel_mfhi | tunnel_mflo) ? 1'b1 : 1'b0;
-    assign start = tunnel_mult | tunnel_multu | tunnel_div | tunnel_divu;
-
-    assign isSyscall = tunnel_syscall;
-    assign isEret = tunnel_eret;
-    assign isLoad = tunnel_lw | tunnel_lh | tunnel_lb | tunnel_lhu | tunnel_lbu;
-    assign isStore = tunnel_sw | tunnel_sh | tunnel_sb;
-    assign ovAdd = tunnel_addov | tunnel_addi | isLoad | isStore;
-    assign ovSub = tunnel_subov;
-        // every instruction this CPU supports
-    wire known = tunnel_add   | tunnel_sub   | tunnel_jr    | tunnel_jalr  |
-                 tunnel_sll   | tunnel_sllv  | tunnel_slt   | tunnel_and   |
-                 tunnel_or    | tunnel_sltu  | tunnel_xor   | tunnel_nor   |
-                 tunnel_srl   | tunnel_sra   | tunnel_srlv  | tunnel_srav  |
-                 tunnel_mult  | tunnel_multu | tunnel_div   | tunnel_divu  |
-                 tunnel_mfhi  | tunnel_mflo  | tunnel_mthi  | tunnel_mtlo  |
-                 tunnel_mfcz  | tunnel_mtcz  | tunnel_syscall | tunnel_eret |
-                 tunnel_addiu | tunnel_addi  | tunnel_andi  | tunnel_xori  |
-                 tunnel_lui   | tunnel_lw    | tunnel_sw    | tunnel_beq   |
-                 tunnel_bne   | tunnel_j     | tunnel_jal   | tunnel_ori   |
-                 tunnel_slti  | tunnel_blez  | tunnel_lh    | tunnel_sh    |
-                 tunnel_lb    | tunnel_sb    | tunnel_sltiu | tunnel_lbu   |
-                 tunnel_lhu   | tunnel_bgtz  | tunnel_bltz  | tunnel_bgez;
+    wire known = i_nop | calR | calI | i_lui | load | store | branch |
+                 i_jal | i_jr | mdCalc | mf | mt |
+                 i_mfc0 | i_mtc0 | i_eret | i_syscall;
     assign isRI = ~known;
 endmodule

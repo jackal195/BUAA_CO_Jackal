@@ -18,8 +18,7 @@ module MDU(
         MD_MFHI  = 4'b0101,
         MD_MFLO  = 4'b0110,
         MD_MTHI  = 4'b0111,
-        MD_MTLO  = 4'b1000,
-        MD_MFMID = 4'b1001;
+        MD_MTLO  = 4'b1000;
 
     reg [31:0] HI;
     reg [31:0] LO;
@@ -61,7 +60,6 @@ module MDU(
 
     assign outputB = (MDType == MD_MFHI) ? HI :
                      (MDType == MD_MFLO) ? LO :
-                     (MDType == MD_MFMID) ? {HI[15:0],LO[31:16]} :
                      32'h00000000;
 
     assign busy = (count != 4'h0);
